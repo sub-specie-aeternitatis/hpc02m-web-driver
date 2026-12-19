@@ -106,7 +106,12 @@ Then open:
 http://127.0.0.1:8811/hpc02mpro.html
 ```
 
-The page should show `bridge 已连接`. The full driver has tabs for:
+The page should show `bridge 已连接`. The DPI table now has an editable
+**解码 DPI** column: entering a value sets both X/Y raw bytes and DPIex. The
+PAW3395 range is 50–26000 in 50-DPI steps; 26100–32000 in 100-DPI steps. Edit
+X/Y raw separately when you need independent axes.
+
+The full driver has tabs for:
 
 - Device
 - DPI
