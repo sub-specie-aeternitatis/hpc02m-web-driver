@@ -2,6 +2,8 @@
 
 Unofficial, community-developed WebHID configuration driver for the **HPC02M Pro 2K** wireless mouse / 2K receiver.
 
+**Live demo:** <https://i11usorycat.github.io/hpc02m-web-driver/>
+
 > **Disclaimer:** This is an independent, reverse-engineered project. It is not affiliated with, endorsed by, or supported by Incott or any other trademark owner. HPC02M, Incott, and other names are trademarks of their respective owners. Use at your own risk.
 
 ![HPC02M Pro 2K WebHID page](docs/hpc02mpro-webhid.png)
