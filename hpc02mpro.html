@@ -95,7 +95,7 @@ pre{background:#0b0c0e;border:1px solid #262a30;border-radius:8px;padding:10px;w
       <div class="row">
         <label>启用档数 <select id="maxDpi"></select></label>
         <label>当前档位 <select id="curDpi"></select></label>
-        <span class="note">X/Y 原始字节（3395：≤26000 用 50 DPI 编码；26100–32000 使用 DPIex 档）。</span>
+        <span class="note">3395：≤26000 每 50 DPI 一档；26100–32000 每 100 DPI 一档。编辑“解码 DPI”会同时写入 X/Y raw 和 DPIex；要独立 X/Y 请改 raw。</span>
       </div>
       <table id="dpiTable"></table>
     </div>
@@ -239,10 +239,21 @@ const SLEEP_SEL=[[0,'0'],[3,'30s'],[6,'1min'],[48,'5min'],[96,'10min'],[144,'15m
 const ALL_LED_OFF=[[1,'10s'],[3,'30s'],[6,'1min'],[48,'5min'],[96,'10min'],[144,'15min'],[192,'20min'],[240,'25min'],[288,'30min'],[336,'35min'],[384,'40min'],[432,'45min'],[480,'50min']];
 
 function dpiDecode(x,ex){
-  let n=x;
-  if ((ex & 0x22) > 0) n=(n+1)*100; else n=(n+1)*50;
+  let n=(x | ((ex>>6)<<8)) + 1;
+  n *= ((ex & 0x22) > 0) ? 100 : 50;
   if ((ex & 0x11) > 0) n*=2;
   return n;
+}
+function dpiEncode(dpi){
+  if(!Number.isFinite(dpi)||dpi<50||dpi>32000)return null;
+  let step;
+  if(dpi<=26000){ if(dpi%50!==0)return null; step=50; }
+  else { if(dpi%100!==0)return null; step=100; }
+  const raw=Math.floor(dpi/step)-1;
+  if(raw<0)return null;
+  const hi=raw>>8;
+  let ex=((dpi>26000)?0x11:0) | ((hi<<2)|(hi<<6));
+  return {xraw:raw&255,yraw:raw&255,ex};
 }
 function rgbHex(o){return '#'+[0,1,2].map(i=>map[o+i].toString(16).padStart(2,'0')).join('');}
 function setRgb(o,hex){const v=parseInt(hex.slice(1),16);map[o]=(v>>16)&255;map[o+1]=(v>>8)&255;map[o+2]=v&255;}
@@ -276,13 +287,13 @@ function renderDevice(){
 function renderDpi(){
   sel('maxDpi',u8(1)-1,Array.from({length:8},(_,i)=>[i,(i+1)+' 档']));
   sel('curDpi',u8(2),Array.from({length:8},(_,i)=>[i,(i+1)+' 档']));
-  let h='<tr><th>#</th><th>X raw</th><th>Y raw</th><th>DPIex</th><th>颜色</th><th>解码</th></tr>';
+  let h='<tr><th>#</th><th>X raw</th><th>Y raw</th><th>DPIex</th><th>颜色</th><th>解码 DPI（可编辑）</th></tr>';
   for(let i=0;i<8;i++){const o=OFF.dpi+i*6; const x=map[o],y=map[o+1],ex=map[o+2]; h+=`<tr><td>${i+1}</td>
     <td><input class="small" type="number" min="0" max="255" value="${x}" data-set="dpi" data-i="${i}" data-f="0"></td>
     <td><input class="small" type="number" min="0" max="255" value="${y}" data-set="dpi" data-i="${i}" data-f="1"></td>
     <td><input class="small" type="number" min="0" max="255" value="${ex}" data-set="dpi" data-i="${i}" data-f="2"></td>
     <td><input type="color" value="${rgbHex(o+3)}" data-set="dpicol" data-i="${i}"></td>
-    <td class="mono" id="dpiDec${i}">${dpiDecode(x,ex)}</td></tr>`;}
+    <td><input class="small" type="number" min="50" max="32000" step="1" value="${dpiDecode(x,ex)}" data-set="dpival" data-i="${i}"></td></tr>`;}
   $('dpiTable').innerHTML=h;
   sel('dpiLedMode',u8(OFF.dpiLed+0),DPI_LED_MODE);
   $('dpiLedBrightness').value=u8(OFF.dpiLed+1); $('dpiLedSpeed').value=u8(OFF.dpiLed+2); sel('dpiLedEnable',u8(OFF.dpiLed+3),ENABLE_SEL);
@@ -337,6 +348,7 @@ document.addEventListener('change',e=>{
   if(t.id==='maxDpi'){ setU8(1,Number(t.value)+1); dirtyMark(); renderDpi(); }
   else if(t.id==='curDpi'){ setU8(2,Number(t.value)); dirtyMark(); }
   else if(ds.set==='dpi'){ setU8(OFF.dpi+Number(ds.i)*6+Number(ds.f),t.value); dirtyMark(); renderDpi(); }
+  else if(ds.set==='dpival'){ const i=Number(ds.i); const e=dpiEncode(Number(t.value)); if(!e){ toast('DPI 需在 50–26000 按 50，26100–32000 按 100',true); renderDpi(); return; } const o=OFF.dpi+i*6; setU8(o,e.xraw); setU8(o+1,e.yraw); setU8(o+2,e.ex); dirtyMark(); renderDpi(); }
   else if(ds.set==='dpicol'){ setRgb(OFF.dpi+Number(ds.i)*6+3,t.value); dirtyMark(); }
   else if(ds.set==='short'){ const so=OFF.shortcuts+Number(ds.k)*0x34+1+Number(ds.c)*8; const f=Number(ds.f); if(f===0) setU8(so,Number(t.value)); else if(f===1) setU8(so+1,Number(t.value)); else if(f===2) setU16(so+2,Number(t.value)); else setU16(so+6,Number(t.value)); dirtyMark(); }
   else if(ds.set==='macro'){ const mo=OFF.macros+Number(ds.m)*0x250+32+Number(ds.c)*8; const f=Number(ds.f); if(f===0) setU8(mo,Number(t.value)); else if(f===1) setU8(mo+1,Number(t.value)); else if(f===2) setU16(mo+2,Number(t.value)); else setU16(mo+6,Number(t.value)); dirtyMark(); }
