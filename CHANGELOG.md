@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-12-20
+
+### Added
+
+- DPI table “解码 DPI” is directly editable. Entering a DPI sets X/Y raw and
+  DPIex using the PAW3395 encoding (50–26000 step 50; 26100–32000 step 100).
+- DPI decode now includes DPIex high bits, matching the official driver.
+
 ## 0.2.0 — 2026-12-20
 
 ### Added
