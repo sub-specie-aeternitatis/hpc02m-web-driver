@@ -57,10 +57,15 @@ pre{background:#0b0c0e;border:1px solid #262a30;border-radius:8px;padding:10px;w
 </header>
 <main>
   <div id="offline" class="card">
-    <h2>完整配置需要本地 bridge</h2>
-    <p class="note">HPC02M 的读命令必须走 control SET_REPORT，浏览器 WebHID 的 interrupt OUT 只能写、读不到 flash/电量。请在本仓库 <span class="mono">tools/</span> 目录运行：</p>
-    <pre>python hpc_bridge.py</pre>
-    <p class="note">先关闭官方 incott HPCpro 驱动，再打开本页。bridge 默认地址 <span class="mono">http://127.0.0.1:8765</span>。</p>
+    <h2>完整配置需要本地 Bridge</h2>
+    <p class="note">HPC02M 的读写命令必须走 control SET_REPORT；浏览器 WebHID 只能走 interrupt OUT，所以网页本身无法完成读电量、版本、Flash 或应用设置。</p>
+    <p class="note"><b>Bridge 作用：</b>在本机用 Windows control SET_REPORT 连接鼠标，读取/写入 FlashDataMap，并把结果提供给本网页。网页只负责界面，数据只在本机 <span class="mono">127.0.0.1</span> 流动。</p>
+    <div class="row" style="margin:14px 0">
+      <button id="downloadBridge" class="primary">下载 HPC02M Bridge</button>
+      <button id="retryBridge">我已启动 Bridge，重试</button>
+    </div>
+    <p class="note">下载后解压并双击 <span class="mono">Start-HPC02M.bat</span>。它需要本机 Python 和官方 incott HPCpro 的 <span class="mono">HIDUsb.dll</span>（请从你自己安装的官方驱动复制到 <span class="mono">tools\HIDUsb.dll</span>，不会随包分发）。先关闭官方驱动，再启动 Bridge。</p>
+    <p class="note">Bridge 默认地址 <span class="mono">http://127.0.0.1:8765</span>；启动后本页会自动检测并载入设备。</p>
   </div>
 
   <nav id="tabs">
@@ -375,6 +380,8 @@ async function writeLongRange(){ if(!bridgeOk)return toast('bridge 未连接',tr
 function exportCfg(){ if(!map)return; const blob=new Blob([JSON.stringify({format:'hpc02mpro-flashmap-v1',map:u8ToB64(map)},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='HPC02M_Pro_2K_map.json'; a.click(); URL.revokeObjectURL(a.href); }
 function handleImport(file){ if(!file)return; const fr=new FileReader(); fr.onload=()=>{try{const j=JSON.parse(fr.result); if(!j.map)throw new Error('缺 map'); const m=b64ToU8(j.map); if(m.length!==MAP_SIZE)throw new Error('map 长度不是 0x28BC'); map=m; dirtyMark(); renderAll(); toast('已导入 map，点保存生效');}catch(e){toast('导入失败：'+e.message,true);} }; fr.readAsText(file); }
 document.getElementById('refreshBtn').onclick=()=>loadConfig(false);
+document.getElementById('downloadBridge').onclick=()=>{ window.location.href='https://github.com/i11usoryCat/hpc02m-web-driver/releases/latest/download/HPC02M-Bridge.zip'; };
+document.getElementById('retryBridge').onclick=()=>loadConfig(true);
 document.getElementById('saveBtn').onclick=saveConfig;
 document.getElementById('macroAdd').onclick=addMacroContext;
 document.getElementById('macroDel').onclick=delMacroContext;
@@ -383,6 +390,11 @@ document.getElementById('exportCfg').onclick=exportCfg;
 document.getElementById('importCfg').onclick=()=>$('fileCfg').click();
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b)); document.querySelectorAll('.tab').forEach(t=>t.classList.add('hidden')); const target=document.getElementById('tab-'+b.dataset.tab); if(target)target.classList.remove('hidden');});
 loadConfig(true);
+async function probeBridge(){
+  if(bridgeOk)return;
+  try{const r=await fetch(BRIDGE+'/api/status',{cache:'no-store'}); if(!r.ok)return; const j=await r.json(); if(j.connected) await loadConfig(true);}catch{}
+}
+setInterval(probeBridge,2000);
 </script>
 </body>
 </html>

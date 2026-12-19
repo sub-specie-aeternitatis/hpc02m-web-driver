@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 — 2026-12-20
+
+### Added
+
+- `HPC02M-Bridge.zip` download for the full local driver
+- `Start-HPC02M.bat` launcher: starts the bridge + local web server and opens
+  the full page
+- Offline card on the full page now explains the bridge role and links to the
+  download; it also polls for a running bridge and auto-loads when started
+
+### Requirements
+
+- Bridge package still requires the user's own official `HIDUsb.dll`; the DLL
+  is not redistributed.
+
 ## 0.1.2 — 2026-12-20
 
 ### Fixed / clarified

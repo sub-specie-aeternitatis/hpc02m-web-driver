@@ -72,6 +72,10 @@ It **cannot** read battery, flash, current DPI, or device status. Those reads ne
 
 ### 2. Full driver (local bridge)
 
+**Download:** [HPC02M-Bridge.zip](https://github.com/i11usoryCat/hpc02m-web-driver/releases/latest/download/HPC02M-Bridge.zip)
+
+Unzip, put your own `HIDUsb.dll` in `tools\`, close the official driver, and double-click `Start-HPC02M.bat`. It starts the bridge + local web server and opens the full page at `http://127.0.0.1:8811/hpc02mpro.html`.
+
 The full page reads a 6912-byte flash image and parses the `FlashDataMap` through the official driver's parser. It needs:
 
 | Requirement | Details |
