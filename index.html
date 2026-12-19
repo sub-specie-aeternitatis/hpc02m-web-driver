@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HPC02M Pro 2K · Web Driver</title>
+<link rel="stylesheet" href="landing.css">
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">HPC02M PRO 2K</p>
+    <h1>Web Driver</h1>
+    <p class="lead">非官方的 HPC02M Pro 2K 网页配置驱动。基于公开的 HID 协议研究，不包含厂商二进制或固件。</p>
+  </header>
+
+  <section class="hero">
+    <img src="docs/hpc02mpro-webhid.png" alt="HPC02M Pro 2K WebHID 页面截图">
+  </section>
+
+  <section class="actions">
+    <a class="button primary" href="hpc02mpro_webhid.html">打开 WebHID 驱动</a>
+    <a class="button" href="hpc02mpro.html">完整 Bridge 驱动</a>
+    <a class="button quiet" href="hid_probe.html">HID Probe</a>
+  </section>
+
+  <section class="note">
+    <h2>使用前</h2>
+    <ul>
+      <li>使用 Chrome 或 Edge，并关闭官方 incott 驱动。</li>
+      <li>WebHID 页面可写回报率、X/Y DPI、远距离模式，但不能读取电量/Flash。</li>
+      <li>完整驱动需要本地 Python bridge 和你自己安装的官方 <code>HIDUsb.dll</code>。</li>
+      <li>4000Hz 是实验档；32000 DPI 高位编码尚未确认。</li>
+    </ul>
+  </section>
+
+  <footer>
+    <a href="https://github.com/i11usoryCat/hpc02m-web-driver">GitHub 仓库</a>
+    <span>·</span>
+    <a href="https://github.com/i11usoryCat/hpc02m-web-driver/blob/main/docs/HPC02MPRO_HID_PROTOCOL.md">HID 协议记录</a>
+    <span>·</span>
+    <span>MIT License</span>
+  </footer>
+</main>
+</body>
+</html>
