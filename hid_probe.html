@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HID Probe · HPC02M</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#111;color:#ddd;margin:0;padding:24px;line-height:1.45}
+button{font:inherit;padding:9px 14px;margin:0 8px 12px 0;border:1px solid #555;border-radius:6px;background:#1d1d1d;color:#eee;cursor:pointer}
+button:hover{border-color:#999}
+pre{white-space:pre-wrap;word-break:break-word;background:#191919;border:1px solid #333;border-radius:8px;padding:14px;font-size:12px}
+h1{font-size:18px;font-weight:600;margin:0 0 6px}
+p{color:#999;margin:0 0 16px}
+</style>
+</head>
+<body>
+<h1>HID Probe（只读）</h1>
+<p>只枚举并读取描述符，不发送任何写入报告。用于识别 HPC02M / 接收器的 VID、PID、report id 和 report 长度。</p>
+<button id="pick" type="button">选择 HID 设备</button>
+<button id="copy" type="button">复制 JSON</button>
+<pre id="out">等待选择设备…</pre>
+<script>
+let last = null;
+const out = document.getElementById('out');
+document.getElementById('pick').onclick = async () => {
+  if (!navigator.hid) { out.textContent = '此浏览器不支持 WebHID'; return; }
+  try {
+    const devices = await navigator.hid.requestDevice({ filters: [] });
+    const dev = devices && devices[0];
+    if (!dev) { out.textContent = '没有选择设备'; return; }
+    await dev.open();
+    const d = {
+      productName: dev.productName || '',
+      vendorId: '0x' + dev.vendorId.toString(16).padStart(4, '0'),
+      productId: '0x' + dev.productId.toString(16).padStart(4, '0'),
+      collections: (dev.collections || []).map(c => ({
+        usagePage: '0x' + (c.usagePage || 0).toString(16),
+        usage: '0x' + (c.usage || 0).toString(16),
+        inputReports: (c.inputReports || []).map(r => ({ reportId: r.reportId, items: r.items })),
+        outputReports: (c.outputReports || []).map(r => ({ reportId: r.reportId, items: r.items })),
+        featureReports: (c.featureReports || []).map(r => ({ reportId: r.reportId, items: r.items }))
+      }))
+    };
+    last = d;
+    out.textContent = JSON.stringify(d, null, 2);
+    await dev.close();
+  } catch (e) {
+    out.textContent = '错误：' + (e && e.message ? e.message : e);
+  }
+};
+document.getElementById('copy').onclick = async () => {
+  if (!last) { out.textContent = '请先选择设备'; return; }
+  try { await navigator.clipboard.writeText(JSON.stringify(last, null, 2)); out.textContent = '已复制 JSON'; }
+  catch (e) { out.textContent = '复制失败：' + e; }
+};
+</script>
+</body>
+</html>

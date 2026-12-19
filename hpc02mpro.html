@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HPC02M Pro 2K · Full Driver</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1012;--panel:#191b1f;--line:#2d3138;--text:#eceff3;--muted:#98a0ad;--accent:#e64b35;--ok:#78d391;--warn:#f0c05a;--bad:#ff8178}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{position:sticky;top:0;z-index:10;background:#111317;border-bottom:1px solid var(--line);padding:12px 22px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0 12px 0 0}
+header .spacer{flex:1}
+main{max-width:1180px;margin:0 auto;padding:20px 22px 70px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+nav button{font:inherit;color:var(--muted);background:#17191d;border:1px solid var(--line);padding:8px 14px;border-radius:8px;cursor:pointer}
+nav button.active{color:#fff;background:var(--accent);border-color:var(--accent);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+.card h2{font-size:17px;margin:0 0 12px}
+.card h3{font-size:14px;margin:18px 0 8px;color:#cfd4dc}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+label{color:var(--muted)}
+input,select,button{font:inherit}
+input[type=number],input[type=text],select{background:#0c0d0f;color:var(--text);border:1px solid #3a3f47;border-radius:7px;padding:6px 8px}
+input[type=number]{width:82px}
+input[type=color]{width:42px;height:30px;padding:0;border:1px solid #3a3f47;background:#0c0d0f}
+button{background:#262a31;color:var(--text);border:1px solid #454b55;border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover:not(:disabled){border-color:#8b94a4}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.4;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;margin:8px 0}
+th,td{border-bottom:1px solid #272b31;padding:7px 6px;text-align:left;vertical-align:middle}
+th{color:var(--muted);font-weight:500;font-size:12px}
+tr.selected{background:#20252c}
+.mono{font-family:ui-monospace,Consolas,monospace}
+.note{color:var(--muted);font-size:12px;line-height:1.55}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.badge{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--muted)}
+.hidden{display:none}
+pre{background:#0b0c0e;border:1px solid #262a30;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#252a32;border:1px solid #48505c;padding:9px 16px;border-radius:9px;z-index:20;display:none;max-width:90vw}
+.small{width:64px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>HPC02M Pro 2K · Full Driver</h1>
+  <span id="bridgeBadge" class="badge">bridge 未连接</span>
+  <span id="dirtyBadge" class="badge">未修改</span>
+  <span class="spacer"></span>
+  <button id="refreshBtn">刷新设备</button>
+  <button id="saveBtn" class="primary" disabled>保存到鼠标</button>
+  <a class="note" href="hpc02mpro_webhid.html">WebHID 简版</a>
+</header>
+<main>
+  <div id="offline" class="card">
+    <h2>完整配置需要本地 bridge</h2>
+    <p class="note">HPC02M 的读命令必须走 control SET_REPORT，浏览器 WebHID 的 interrupt OUT 只能写、读不到 flash/电量。请在本仓库 <span class="mono">tools/</span> 目录运行：</p>
+    <pre>python hpc_bridge.py</pre>
+    <p class="note">先关闭官方 incott HPCpro 驱动，再打开本页。bridge 默认地址 <span class="mono">http://127.0.0.1:8765</span>。</p>
+  </div>
+
+  <nav id="tabs">
+    <button data-tab="device" class="active">设备</button>
+    <button data-tab="dpi">DPI</button>
+    <button data-tab="sensor">传感器</button>
+    <button data-tab="light">灯光</button>
+    <button data-tab="keys">按键</button>
+    <button data-tab="macros">宏</button>
+    <button data-tab="advanced">高级</button>
+  </nav>
+
+  <section id="tab-device" class="tab">
+    <div class="card">
+      <h2>设备状态</h2>
+      <div id="deviceInfo" class="grid"></div>
+    </div>
+    <div class="card">
+      <h2>说明</h2>
+      <p class="note">这是官方 incott HPCpro 1.1.0.4 的 FlashDataMap 协议页面。电量、版本、Flash 读取走本地 bridge；写入由 HIDUsb 原生 diff/写入队列生成。固件升级、配对、Dongle LED 等主机/升级路径当前只做说明，不伪造。</p>
+    </div>
+  </section>
+
+  <section id="tab-dpi" class="tab hidden">
+    <div class="card">
+      <h2>DPI 档位</h2>
+      <div class="row">
+        <label>启用档数 <select id="maxDpi"></select></label>
+        <label>当前档位 <select id="curDpi"></select></label>
+        <span class="note">X/Y 原始字节（3395：≤26000 用 50 DPI 编码；26100–32000 使用 DPIex 档）。</span>
+      </div>
+      <table id="dpiTable"></table>
+    </div>
+    <div class="card">
+      <h2>DPI 指示灯</h2>
+      <div class="grid">
+        <div class="field"><label>模式</label><select id="dpiLedMode"></select></div>
+        <div class="field"><label>亮度（0–255）</label><input id="dpiLedBrightness" type="number" min="0" max="255"></div>
+        <div class="field"><label>呼吸速度（0–255）</label><input id="dpiLedSpeed" type="number" min="0" max="255"></div>
+        <div class="field"><label>启用</label><select id="dpiLedEnable"></select></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-sensor" class="tab hidden">
+    <div class="card">
+      <h2>传感器设置</h2>
+      <div class="grid">
+        <div class="field"><label>回报率</label><select id="reportRate"></select></div>
+        <div class="field"><label>静默高度 / LOD</label><select id="lod"></select></div>
+        <div class="field"><label>模式</label><select id="modeSelect"></select></div>
+        <div class="field"><label>按键去抖（ms）</label><select id="debounce"></select></div>
+        <div class="field"><label><input id="peakEnable" type="checkbox"> Peak Performance</label><input id="peakTime" type="number" min="0" max="255"></div>
+        <div class="field"><label><input id="motionSync" type="checkbox"> Motion Sync</label><label><input id="angleSnap" type="checkbox"> Angle Snap</label><label><input id="ripple" type="checkbox"> Ripple Control</label></div>
+      </div>
+      <p class="note">Peak Performance 的数值来自官方 FullPerformance 组合；复选框未启用时时间是灰的，启用后才生效。常见值 3=30s、6=1min、48=5min、480=40min。LOD 0=不检测、1=1mm、2=2mm。2K 接收器会忽略 4000Hz，建议选 2000Hz。去抖设 0ms 可能双击/抖动，官方默认 8ms。</p>
+    </div>
+  </section>
+
+  <section id="tab-light" class="tab hidden">
+    <div class="card">
+      <h2>Light Bar</h2>
+      <div class="grid">
+        <div class="field"><label>模式</label><select id="ledMode"></select></div>
+        <div class="field"><label>颜色</label><input id="ledColor" type="color"></div>
+        <div class="field"><label>亮度（0–255）</label><input id="ledBrightness" type="number" min="0" max="255"></div>
+        <div class="field"><label>速度（0–255）</label><input id="ledSpeed" type="number" min="0" max="255"></div>
+        <div class="field"><label>启用</label><select id="ledEnable"></select></div>
+        <div class="field"><label><input id="moveOff" type="checkbox"> 移动时关灯</label></div>
+        <div class="field"><label>静止后关灯</label><select id="allLedOff"></select></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>DPI 灯效</h2>
+      <p class="note">DPI 灯效在 DPI 页；这里的 Light Bar 是鼠标主体灯条。颜色写入 RGB 顺序。</p>
+    </div>
+  </section>
+
+  <section id="tab-keys" class="tab hidden">
+    <div class="card">
+      <h2>按键映射（16 个）</h2>
+      <table id="keyTable"></table>
+      <p class="note">type：0 关闭、1 鼠标键、2 DPI 切换、3 滚动、4 连发、5 快捷键/组合键、6 宏、7 回报率切换、8 灯光、9 配置切换、10 DPI 锁定。param1/param2 是原始参数；类型 6 时 param1=macro ID，param2=重复次数。</p>
+    </div>
+    <div class="card">
+      <h2>当前按键</h2>
+      <div class="row">
+        <label>选中按键 <select id="keySelect"></select></label>
+        <label>类型 <select id="keyType"></select></label>
+        <label>param1 <input id="keyP1" type="number" min="0" max="255"></label>
+        <label>param2 <input id="keyP2" type="number" min="0" max="255"></label>
+      </div>
+      <h3>快捷键/组合键上下文</h3>
+      <table id="shortcutTable"></table>
+    </div>
+  </section>
+
+  <section id="tab-macros" class="tab hidden">
+    <div class="card">
+      <h2>宏（16 个槽位）</h2>
+      <div class="row">
+        <label>宏槽位 <select id="macroSelect"></select></label>
+        <label>名称 <input id="macroName" type="text" maxlength="30" style="width:220px"></label>
+        <label>事件数 <input id="macroCount" type="number" min="0" max="70"></label>
+        <button id="macroAdd">加事件</button>
+        <button id="macroDel">删末尾</button>
+      </div>
+      <table id="macroTable"></table>
+      <p class="note">Macro context：keyState 0=按下、1=抬起、2=移动/空；type 0=修改、1=键盘、2=媒体、3=电源、4=鼠标、5=MoveXY。value 是 16 位 HID code/XY，delay 是该事件后的延时（ms）。</p>
+    </div>
+  </section>
+
+  <section id="tab-advanced" class="tab hidden">
+    <div class="card">
+      <h2>高级</h2>
+      <div class="row">
+        <label><input id="longRange" type="checkbox"> 远距离 / 抗干扰模式</label>
+        <button id="writeLongRange">写入远距离模式</button>
+        <span id="longRangeMsg" class="note"></span>
+      </div>
+      <p class="note">远距离模式会增加工作电流、降低续航；通过 bridge 的 control SET_REPORT 写入，当前状态由 bridge 读取。</p>
+    </div>
+    <div class="card">
+      <h2>配置导入 / 导出</h2>
+      <div class="row">
+        <button id="exportCfg">导出 map JSON</button>
+        <button id="importCfg">导入 map JSON</button>
+        <input id="fileCfg" type="file" accept=".json,application/json" class="hidden">
+      </div>
+      <p class="note">map 是 0x28BC 的 FlashDataMap（bridge 原生解析后的内存结构），不是裸 flash。导入只修改页面内存，点“保存到鼠标”才写入。</p>
+      <details><summary>原始 map base64</summary><textarea id="rawMap" style="width:100%;height:90px" class="mono"></textarea></details>
+    </div>
+    <div class="card">
+      <h2>未在网页实现的官方主机功能</h2>
+      <p class="note">固件升级、配对、Dongle LED（4K 专用）、鼠标垫表面校准、Windows 鼠标属性、开机启动、驱动语言：这些要么依赖 Windows/官方升级 DLL，要么协议尚未从驱动抓包确认。当前不伪造成功。</p>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+const BRIDGE = 'http://127.0.0.1:8765';
+const MAP_SIZE = 0x28BC;
+const OFF = {mouse:0, dpi:0x0f, dpiLed:0x3f, ledBar:0x43, keys:0x4a, shortcuts:0x7c, macros:0x3bc};
+let map = null, flash = null, info = null, dirty = false, selectedKey = 0, selectedMacro = 0, bridgeOk = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg, bad=false){ const t=$('toast'); t.textContent=msg; t.style.color=bad?'#ff8178':'#eceff3'; t.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>t.style.display='none', 2600); }
+function dirtyMark(){ dirty=true; $('dirtyBadge').textContent='未保存'; $('dirtyBadge').className='badge warn'; $('saveBtn').disabled=!bridgeOk; }
+function cleanMark(){ dirty=false; $('dirtyBadge').textContent='已同步'; $('dirtyBadge').className='badge ok'; $('saveBtn').disabled=true; }
+const u8=(o)=>map[o];
+const setU8=(o,v)=>map[o]=Math.max(0,Math.min(255,Number(v)||0));
+const u16=(o)=>map[o]|(map[o+1]<<8);
+const setU16=(o,v)=>{v=Number(v)||0;map[o]=v&255;map[o+1]=(v>>8)&255;};
+const u32=(o)=>(map[o]|(map[o+1]<<8)|(map[o+2]<<16)|(map[o+3]<<24))>>>0;
+const setU32=(o,v)=>{v=Number(v)>>>0;map[o]=v&255;map[o+1]=(v>>8)&255;map[o+2]=(v>>16)&255;map[o+3]=(v>>24)&255;};
+function b64ToU8(s){const bin=atob(s);return Uint8Array.from(bin,c=>c.charCodeAt(0));}
+function u8ToB64(a){let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s);}
+function opts(values){return values.map(v=>Array.isArray(v)?`<option value="${v[0]}">${esc(v[1])}</option>`:`<option value="${v.value}">${esc(v.label)}</option>`).join('');}
+function sel(id,val,list){ $(id).innerHTML=opts(list); $(id).value=String(val); }
+
+const RATE_SEL=[[1,'1000Hz'],[2,'500Hz'],[4,'250Hz'],[8,'125Hz'],[16,'2000Hz'],[32,'4000Hz（2K接收器忽略）']];
+const LOD_SEL=[[0,'0 · 不检测'],[1,'1mm'],[2,'2mm']];
+const MODE_SEL=[[0,'LP'],[1,'HP'],[2,'Corded']];
+const LED_MODE=[[0,'OFF'],[1,'Rainbow Moving'],[2,'Single Color'],[3,'Rainbow Fixed'],[4,'Neon'],[5,'Rainbow Flicker'],[6,'Colorful Fixed']];
+const DPI_LED_MODE=[[0,'Off'],[1,'Fixed'],[2,'Flicker']];
+const ENABLE_SEL=[[0,'Off'],[1,'On']];
+const KEY_TYPE=[[0,'Disabled'],[1,'Mouse button'],[2,'DPI switch'],[3,'Scroll'],[4,'Fire'],[5,'Shortcut / Combo'],[6,'Macro'],[7,'Report rate'],[8,'Lighting'],[9,'Profile switch'],[10,'DPI lock']];
+const KEY_STATE=[[0,'Key Down'],[1,'Key Up'],[2,'Move / Null']];
+const MACRO_TYPE=[[0,'Modify'],[1,'Keyboard'],[2,'Media'],[3,'Power'],[4,'Mouse'],[5,'MoveXY']];
+const SLEEP_SEL=[[0,'0'],[3,'30s'],[6,'1min'],[48,'5min'],[96,'10min'],[144,'15min'],[192,'20min'],[240,'25min'],[288,'30min'],[336,'35min'],[384,'40min'],[432,'45min'],[480,'50min']];
+const ALL_LED_OFF=[[1,'10s'],[3,'30s'],[6,'1min'],[48,'5min'],[96,'10min'],[144,'15min'],[192,'20min'],[240,'25min'],[288,'30min'],[336,'35min'],[384,'40min'],[432,'45min'],[480,'50min']];
+
+function dpiDecode(x,ex){
+  let n=x;
+  if ((ex & 0x22) > 0) n=(n+1)*100; else n=(n+1)*50;
+  if ((ex & 0x11) > 0) n*=2;
+  return n;
+}
+function rgbHex(o){return '#'+[0,1,2].map(i=>map[o+i].toString(16).padStart(2,'0')).join('');}
+function setRgb(o,hex){const v=parseInt(hex.slice(1),16);map[o]=(v>>16)&255;map[o+1]=(v>>8)&255;map[o+2]=v&255;}
+function macroName(o){const n=Math.min(30,map[o]);return Array.from(map.slice(o+1,o+1+n)).map(x=>x?String.fromCharCode(x):'').join('');}
+
+async function api(path,opt){const r=await fetch(BRIDGE+path,opt);const j=await r.json();if(!r.ok||j.ok===false)throw new Error(j.error||('HTTP '+r.status));return j;}
+async function loadConfig(force=false){
+  if(dirty && !force && !confirm('有未保存修改，放弃并重新读取？')) return;
+  try{
+    const j=await api('/api/config'); history.replaceState(null,'','#device');
+    flash=b64ToU8(j.flash); map=b64ToU8(j.map); info=j; bridgeOk=true; cleanMark(); $('offline').classList.add('hidden'); $('bridgeBadge').textContent='bridge 已连接'; $('bridgeBadge').className='badge ok';
+    renderAll(); toast('已读取设备配置');
+  }catch(e){ bridgeOk=false; $('bridgeBadge').textContent='bridge 未连接'; $('bridgeBadge').className='badge bad'; $('offline').classList.remove('hidden'); $('saveBtn').disabled=true; toast('读取失败：'+e.message,true); }
+}
+async function saveConfig(){
+  if(!bridgeOk||!map)return;
+  try{ const j=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({map:u8ToB64(map)})}); cleanMark(); toast('已写入，diff 命令 '+j.commands+' 条'); }
+  catch(e){ toast('保存失败：'+e.message,true); }
+}
+
+function renderDevice(){
+  const b=info?.battery; const ver=info?.version; const cid=info?.cidmid;
+  $('deviceInfo').innerHTML=`
+    <div><label>电量</label><div class="mono">${b?b.level+'%':'-'}</div></div>
+    <div><label>充电</label><div class="mono">${b?(b.charging?'充电中':'未充电'):'-'}</div></div>
+    <div><label>电压</label><div class="mono">${b?b.voltage_mv+' mV':'-'}</div></div>
+    <div><label>版本</label><div class="mono">${ver?('v'+((ver>>8)&255).toString(16)+'.'+(ver&255).toString(16)):'-'}</div></div>
+    <div><label>CID / MID / Type</label><div class="mono">${cid?cid.map(x=>x.toString(16).padStart(2,'0')).join(' '):'-'}</div></div>
+    <div><label>远距离模式</label><div class="mono">${info?.long_range===1?'On':(info?.long_range===0?'Off':'-')}</div></div>`;
+}
+function renderDpi(){
+  sel('maxDpi',u8(1)-1,Array.from({length:8},(_,i)=>[i,(i+1)+' 档']));
+  sel('curDpi',u8(2),Array.from({length:8},(_,i)=>[i,(i+1)+' 档']));
+  let h='<tr><th>#</th><th>X raw</th><th>Y raw</th><th>DPIex</th><th>颜色</th><th>解码</th></tr>';
+  for(let i=0;i<8;i++){const o=OFF.dpi+i*6; const x=map[o],y=map[o+1],ex=map[o+2]; h+=`<tr><td>${i+1}</td>
+    <td><input class="small" type="number" min="0" max="255" value="${x}" data-set="dpi" data-i="${i}" data-f="0"></td>
+    <td><input class="small" type="number" min="0" max="255" value="${y}" data-set="dpi" data-i="${i}" data-f="1"></td>
+    <td><input class="small" type="number" min="0" max="255" value="${ex}" data-set="dpi" data-i="${i}" data-f="2"></td>
+    <td><input type="color" value="${rgbHex(o+3)}" data-set="dpicol" data-i="${i}"></td>
+    <td class="mono" id="dpiDec${i}">${dpiDecode(x,ex)}</td></tr>`;}
+  $('dpiTable').innerHTML=h;
+  sel('dpiLedMode',u8(OFF.dpiLed+0),DPI_LED_MODE);
+  $('dpiLedBrightness').value=u8(OFF.dpiLed+1); $('dpiLedSpeed').value=u8(OFF.dpiLed+2); sel('dpiLedEnable',u8(OFF.dpiLed+3),ENABLE_SEL);
+}
+function renderSensor(){
+  sel('reportRate',u8(0),RATE_SEL); sel('lod',u8(5),LOD_SEL); sel('modeSelect',u8(14),MODE_SEL);
+  sel('debounce',u8(6),Array.from({length:21},(_,i)=>[i,i+'ms'])); $('peakEnable').checked=u8(12)>0; $('peakTime').value=u8(13); $('peakTime').disabled=u8(12)===0;
+  $('motionSync').checked=u8(7)>0; $('angleSnap').checked=u8(9)>0; $('ripple').checked=u8(10)>0;
+}
+function renderLight(){
+  sel('ledMode',u8(OFF.ledBar+0),LED_MODE); $('ledColor').value=rgbHex(OFF.ledBar+1); $('ledBrightness').value=u8(OFF.ledBar+4); $('ledSpeed').value=u8(OFF.ledBar+5); sel('ledEnable',u8(OFF.ledBar+6),ENABLE_SEL);
+  $('moveOff').checked=u8(11)>0; sel('allLedOff',u8(8),ALL_LED_OFF);
+}
+function keyLabel(i){const o=OFF.keys+i*3; const t=map[o]; const x=KEY_TYPE.find(v=>v[0]===t); return `${i+1}: ${x?x[1]:('type '+t)} (${map[o+1]},${map[o+2]})`;}
+function renderKeys(){
+  sel('keySelect',selectedKey,Array.from({length:16},(_,i)=>[i,'按键 '+(i+1)]));
+  let h='<tr><th>#</th><th>类型</th><th>p1</th><th>p2</th><th></th></tr>';
+  for(let i=0;i<16;i++){const o=OFF.keys+i*3; h+=`<tr class="${i===selectedKey?'selected':''}" data-key="${i}"><td>${i+1}</td><td>${KEY_TYPE.find(v=>v[0]===map[o])?.[1]||('type '+map[o])}</td><td>${map[o+1]}</td><td>${map[o+2]}</td><td><button data-key="${i}">编辑</button></td></tr>`;}
+  $('keyTable').innerHTML=h;
+  const ko=OFF.keys+selectedKey*3; sel('keyType',map[ko],KEY_TYPE); $('keyP1').value=map[ko+1]; $('keyP2').value=map[ko+2];
+  renderShortcut();
+}
+function renderShortcut(){
+  const so=OFF.shortcuts+selectedKey*0x34; const n=Math.min(6,map[so]); let h='<tr><th>#</th><th>state</th><th>type</th><th>value</th><th>delay</th></tr>';
+  for(let j=0;j<6;j++){const o=so+1+j*8; h+=`<tr><td>${j+1}</td><td><select data-set="short" data-k="${selectedKey}" data-c="${j}" data-f="0">${opts(KEY_STATE)}</select></td><td><select data-set="short" data-k="${selectedKey}" data-c="${j}" data-f="1">${opts(MACRO_TYPE)}</select></td><td><input class="small" type="number" min="0" max="65535" value="${u16(o+2)}" data-set="short" data-k="${selectedKey}" data-c="${j}" data-f="2"></td><td><input class="small" type="number" min="0" max="65535" value="${u16(o+6)}" data-set="short" data-k="${selectedKey}" data-c="${j}" data-f="3"></td></tr>`;}
+  // set select values after render
+  $('shortcutTable').innerHTML=h;
+  for(let j=0;j<6;j++){const o=so+1+j*8; const sels=$('shortcutTable').querySelectorAll(`select[data-c="${j}"]`); if(sels[0])sels[0].value=String(map[o]); if(sels[1])sels[1].value=String(map[o+1]);}
+  $('shortcutTable').dataset.count = n;
+}
+function renderMacros(){
+  sel('macroSelect',selectedMacro,Array.from({length:16},(_,i)=>[i,'宏 '+(i+1)]));
+  const mo=OFF.macros+selectedMacro*0x250; const n=Math.min(70,map[mo+31]);
+  $('macroName').value=macroName(mo); $('macroCount').value=n;
+  let h='<tr><th>#</th><th>keyState</th><th>type</th><th>value</th><th>delay ms</th></tr>';
+  for(let j=0;j<n;j++){const o=mo+32+j*8; h+=`<tr><td>${j+1}</td><td><select data-set="macro" data-m="${selectedMacro}" data-c="${j}" data-f="0">${opts(KEY_STATE)}</select></td><td><select data-set="macro" data-m="${selectedMacro}" data-c="${j}" data-f="1">${opts(MACRO_TYPE)}</select></td><td><input class="small" type="number" min="0" max="65535" value="${u16(o+2)}" data-set="macro" data-m="${selectedMacro}" data-c="${j}" data-f="2"></td><td><input class="small" type="number" min="0" max="65535" value="${u16(o+6)}" data-set="macro" data-m="${selectedMacro}" data-c="${j}" data-f="3"></td></tr>`;}
+  $('macroTable').innerHTML=h;
+  for(let j=0;j<n;j++){const o=mo+32+j*8; const sels=$('macroTable').querySelectorAll(`select[data-c="${j}"]`); if(sels[0])sels[0].value=String(map[o]); if(sels[1])sels[1].value=String(map[o+1]);}
+}
+function renderAdvanced(){
+  $('longRange').checked=info?.long_range===1; $('rawMap').value=u8ToB64(map); $('longRangeMsg').textContent=info?.long_range==null?'未读取':(info.long_range?'On':'Off');
+}
+function renderAll(){ renderDevice(); renderDpi(); renderSensor(); renderLight(); renderKeys(); renderMacros(); renderAdvanced(); }
+function selectKey(i){selectedKey=i; renderKeys();}
+function selectMacro(i){selectedMacro=i; renderMacros();}
+
+document.addEventListener('click',e=>{
+  if(e.target.matches('button[data-key]') && e.target.closest('#keyTable')){ selectKey(Number(e.target.dataset.key)); }
+});
+document.addEventListener('change',e=>{
+  const t=e.target; const ds=t.dataset||{};
+  if(t.id==='maxDpi'){ setU8(1,Number(t.value)+1); dirtyMark(); renderDpi(); }
+  else if(t.id==='curDpi'){ setU8(2,Number(t.value)); dirtyMark(); }
+  else if(ds.set==='dpi'){ setU8(OFF.dpi+Number(ds.i)*6+Number(ds.f),t.value); dirtyMark(); renderDpi(); }
+  else if(ds.set==='dpicol'){ setRgb(OFF.dpi+Number(ds.i)*6+3,t.value); dirtyMark(); }
+  else if(ds.set==='short'){ const so=OFF.shortcuts+Number(ds.k)*0x34+1+Number(ds.c)*8; const f=Number(ds.f); if(f===0) setU8(so,Number(t.value)); else if(f===1) setU8(so+1,Number(t.value)); else if(f===2) setU16(so+2,Number(t.value)); else setU16(so+6,Number(t.value)); dirtyMark(); }
+  else if(ds.set==='macro'){ const mo=OFF.macros+Number(ds.m)*0x250+32+Number(ds.c)*8; const f=Number(ds.f); if(f===0) setU8(mo,Number(t.value)); else if(f===1) setU8(mo+1,Number(t.value)); else if(f===2) setU16(mo+2,Number(t.value)); else setU16(mo+6,Number(t.value)); dirtyMark(); }
+  else if(t.id==='reportRate'){ setU8(0,Number(t.value)); dirtyMark(); }
+  else if(t.id==='lod'){ setU8(5,Number(t.value)); dirtyMark(); }
+  else if(t.id==='modeSelect'){ setU8(14,Number(t.value)); dirtyMark(); }
+  else if(t.id==='debounce'){ setU8(6,Number(t.value)); dirtyMark(); }
+  else if(t.id==='peakEnable'){ setU8(12,t.checked?1:0); $('peakTime').disabled=!t.checked; dirtyMark(); }
+  else if(t.id==='peakTime'){ setU8(13,Number(t.value)); dirtyMark(); }
+  else if(t.id==='motionSync'){ setU8(7,t.checked?1:0); dirtyMark(); }
+  else if(t.id==='angleSnap'){ setU8(9,t.checked?1:0); dirtyMark(); }
+  else if(t.id==='ripple'){ setU8(10,t.checked?1:0); dirtyMark(); }
+  else if(t.id==='ledMode'){ setU8(OFF.ledBar+0,Number(t.value)); dirtyMark(); }
+  else if(t.id==='ledColor'){ setRgb(OFF.ledBar+1,t.value); dirtyMark(); }
+  else if(t.id==='ledBrightness'){ setU8(OFF.ledBar+4,Number(t.value)); dirtyMark(); }
+  else if(t.id==='ledSpeed'){ setU8(OFF.ledBar+5,Number(t.value)); dirtyMark(); }
+  else if(t.id==='ledEnable'){ setU8(OFF.ledBar+6,Number(t.value)); dirtyMark(); }
+  else if(t.id==='moveOff'){ setU8(11,t.checked?1:0); dirtyMark(); }
+  else if(t.id==='allLedOff'){ setU8(8,Number(t.value)); dirtyMark(); }
+  else if(t.id==='dpiLedMode'){ setU8(OFF.dpiLed+0,Number(t.value)); dirtyMark(); }
+  else if(t.id==='dpiLedBrightness'){ setU8(OFF.dpiLed+1,Number(t.value)); dirtyMark(); }
+  else if(t.id==='dpiLedSpeed'){ setU8(OFF.dpiLed+2,Number(t.value)); dirtyMark(); }
+  else if(t.id==='dpiLedEnable'){ setU8(OFF.dpiLed+3,Number(t.value)); dirtyMark(); }
+  else if(t.id==='keySelect'){ selectKey(Number(t.value)); }
+  else if(t.id==='keyType'){ setU8(OFF.keys+selectedKey*3,Number(t.value)); dirtyMark(); renderKeys(); }
+  else if(t.id==='keyP1'){ setU8(OFF.keys+selectedKey*3+1,Number(t.value)); dirtyMark(); renderKeys(); }
+  else if(t.id==='keyP2'){ setU8(OFF.keys+selectedKey*3+2,Number(t.value)); dirtyMark(); renderKeys(); }
+  else if(t.id==='macroSelect'){ selectMacro(Number(t.value)); }
+  else if(t.id==='macroName'){ const mo=OFF.macros+selectedMacro*0x250; const b=Array.from(new TextEncoder().encode(t.value)).slice(0,30); setU8(mo,b.length); for(let i=0;i<30;i++)map[mo+1+i]=b[i]||0; dirtyMark(); }
+  else if(t.id==='macroCount'){ const mo=OFF.macros+selectedMacro*0x250; setU8(mo+31,Math.min(70,Math.max(0,Number(t.value)))); dirtyMark(); renderMacros(); }
+  else if(t.id==='longRange'){ /* explicit button */ }
+  else if(t.id==='fileCfg'){ handleImport(t.files[0]); }
+});
+document.addEventListener('input',e=>{
+  const t=e.target; const ds=t.dataset||{};
+  if(t.id==='dpiLedBrightness'||t.id==='dpiLedSpeed'||t.id==='ledBrightness'||t.id==='ledSpeed'||t.id==='peakTime') return; // handled on change
+});
+function addMacroContext(){ const mo=OFF.macros+selectedMacro*0x250; const n=Math.min(70,map[mo+31]); if(n>=70)return toast('宏事件已满',true); const o=mo+32+n*8; for(let i=0;i<8;i++)map[o+i]=0; setU8(mo+31,n+1); dirtyMark(); renderMacros(); }
+function delMacroContext(){ const mo=OFF.macros+selectedMacro*0x250; let n=Math.min(70,map[mo+31]); if(n<=0)return; n--; map[mo+31]=n; dirtyMark(); renderMacros(); }
+async function writeLongRange(){ if(!bridgeOk)return toast('bridge 未连接',true); try{const j=await api('/api/longrange',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:$('longRange').checked})}); info.long_range=j.long_range; renderAdvanced(); toast('远距离模式已写入');}catch(e){toast('写入失败：'+e.message,true);} }
+function exportCfg(){ if(!map)return; const blob=new Blob([JSON.stringify({format:'hpc02mpro-flashmap-v1',map:u8ToB64(map)},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='HPC02M_Pro_2K_map.json'; a.click(); URL.revokeObjectURL(a.href); }
+function handleImport(file){ if(!file)return; const fr=new FileReader(); fr.onload=()=>{try{const j=JSON.parse(fr.result); if(!j.map)throw new Error('缺 map'); const m=b64ToU8(j.map); if(m.length!==MAP_SIZE)throw new Error('map 长度不是 0x28BC'); map=m; dirtyMark(); renderAll(); toast('已导入 map，点保存生效');}catch(e){toast('导入失败：'+e.message,true);} }; fr.readAsText(file); }
+document.getElementById('refreshBtn').onclick=()=>loadConfig(false);
+document.getElementById('saveBtn').onclick=saveConfig;
+document.getElementById('macroAdd').onclick=addMacroContext;
+document.getElementById('macroDel').onclick=delMacroContext;
+document.getElementById('writeLongRange').onclick=writeLongRange;
+document.getElementById('exportCfg').onclick=exportCfg;
+document.getElementById('importCfg').onclick=()=>$('fileCfg').click();
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b)); document.querySelectorAll('.tab').forEach(t=>t.classList.add('hidden')); const target=document.getElementById('tab-'+b.dataset.tab); if(target)target.classList.remove('hidden');});
+loadConfig(true);
+</script>
+</body>
+</html>

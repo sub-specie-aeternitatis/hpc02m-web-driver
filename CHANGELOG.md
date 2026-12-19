@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0 — 2026-12-20
+
+Initial public release.
+
+### Added
+
+- Standalone WebHID page for HPC02M Pro 2K: polling rate, X/Y DPI, long-range mode
+- Full FlashDataMap configuration page with local bridge
+- Local Windows bridge (`tools/hpc_bridge.py`) using control SET_REPORT for reads
+- Battery read helper (`tools/hpc_battery.py`)
+- HID probe page (`hid_probe.html`)
+- HID protocol packet notes (`docs/HPC02MPRO_HID_PROTOCOL.md`)
+- MIT license, contributing and security policies, issue templates
+- Screenshot of the standalone WebHID page
+
+### Notes
+
+- `HIDUsb.dll` is not included; users must supply it from their own official
+  incott HPCpro installation.
+- The protocol is reverse-engineered and unverified for other hardware/firmware
+  variants.
+- 4000 Hz is experimental; 32000 DPI high-byte encoding is not confirmed.

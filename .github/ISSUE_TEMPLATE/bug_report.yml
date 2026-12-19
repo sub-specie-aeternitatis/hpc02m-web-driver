@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible issue with the HPC02M Pro 2K web driver
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach vendor binaries, firmware dumps, or personal data.
+        Close the official incott driver before testing.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the page used and the exact steps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device / firmware
+      placeholder: HPC02M Pro 2K, receiver v1.11, mouse v1.11
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: Windows 11, Edge version, Python version
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / HID capture
+      description: Redact personal data and remove vendor DLL/firmware attachments.
+      render: text

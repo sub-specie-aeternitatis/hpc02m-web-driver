@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HPC02M Pro 2K · 独立 HID 控制</title>
+<style>
+:root{color-scheme:dark;--bg:#111;--panel:#1b1b1d;--line:#333;--text:#eee;--muted:#9a9a9a;--accent:#e64b35}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+main{max-width:760px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:inherit;color:var(--text);background:#262628;border:1px solid #444;border-radius:8px;padding:9px 16px;cursor:pointer}
+button:hover:not(:disabled){border-color:#888}
+button:disabled{opacity:.4;cursor:not-allowed}
+.rate{min-width:86px}
+.rate.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.device{font-family:ui-monospace,Consolas,monospace;color:var(--muted);word-break:break-all}
+pre{background:#0c0c0d;border:1px solid #2a2a2c;border-radius:8px;padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,Consolas,monospace}
+.note{font-size:12px;color:var(--muted)}
+.status{font-weight:600}
+.ok{color:#7ddb8a}.err{color:#ff8178}.warn{color:#ffd166}
+</style>
+</head>
+<body>
+<main>
+  <h1>HPC02M Pro 2K</h1>
+  <p class="sub">独立设备页 · 回报率 / X/Y DPI / 远距离；不碰按键 / 固件。电量/状态回读需本机 helper。</p>
+
+  <section class="card">
+    <div class="row">
+      <button id="connect">连接 HPC02M Pro 2K</button>
+      <button id="disconnect" disabled>断开</button>
+      <span id="status" class="status">未连接</span>
+    </div>
+    <p id="device" class="device">等待选择 incott 2K receiver（3554:F53E）</p>
+  </section>
+
+  <section class="card">
+    <div class="row" id="rates">
+      <button class="rate" data-hz="125">125Hz</button>
+      <button class="rate" data-hz="250">250Hz</button>
+      <button class="rate" data-hz="500">500Hz</button>
+      <button class="rate" data-hz="1000">1000Hz</button>
+      <button class="rate" data-hz="2000">2000Hz</button>
+      <button class="rate" data-hz="4000">4K 实验</button>
+    </div>
+    <p class="note">协议来自官方驱动抓包：HID Output Report 8，命令 0x07。HPC02M Pro 2K 官方最高 2000Hz；4K 是实验档，2K 接收器可能忽略或回退。每次写入后页面会补发 08 03 提交包。</p>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <label>X DPI <input id="dpiX" type="number" min="50" max="12800" step="50" value="800" style="width:100px;margin-left:6px"></label>
+      <label>Y DPI <input id="dpiY" type="number" min="50" max="12800" step="50" value="800" style="width:100px;margin-left:6px"></label>
+      <button id="applyDpi">应用 X/Y DPI</button>
+    </div>
+    <p class="note">DPI 实验通道：Output 8 命令 0x07，X/Y 各一个字节；X/Y 独立已在 HPC02M Pro 2K 上真机测试通过。当前覆盖 50–12800（原始值 DPI/50-1）；32000 的高位编码尚未确认，暂不填。写入后同样补发 08 03 提交包；不读取设备当前 DPI。</p>
+  </section>
+
+  <section class="card">
+    <p class="note">电量/状态回读需要本机驱动辅助：官方驱动通过 control SET_REPORT（HidD_SetOutputReport）发 08 04 / 08 08，设备才回真实电量或 Flash 数据；浏览器 WebHID 只能走 interrupt OUT，设备只回 ACK（08 00 01），因此本页无法直接读取电量。可运行 <a href="tools/hpc_battery.py">tools/hpc_battery.py</a> 读取电量，或在官方驱动打开 ShowBatteryValue=1。</p>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <label class="row" style="cursor:pointer">
+        <input id="longRange" type="checkbox" style="width:18px;height:18px">
+        <span>远距离 / 抗干扰模式</span>
+      </label>
+      <span id="longRangeState" class="note" style="margin-left:auto">未读取</span>
+    </div>
+    <p class="note">官方驱动远距离模式使用 Output Report 8 命令 0x16；打开会增加工作电流，续航会下降。网页只负责写入，不读取当前开关状态；要确认状态请回官方驱动查看。</p>
+  </section>
+
+  <section class="card">
+    <div class="row"><span class="note">HID 日志</span><button id="clear" style="margin-left:auto">清空</button></div>
+    <pre id="log">等待连接...</pre>
+  </section>
+</main>
+
+<script>
+const VID = 0x3554, PID = 0xf53e;
+const RATE_CODE = { 125: 0x08, 250: 0x04, 500: 0x02, 1000: 0x01, 2000: 0x10, 4000: 0x20 };
+const logEl = document.getElementById('log');
+const statusEl = document.getElementById('status');
+const deviceEl = document.getElementById('device');
+let device = null;
+
+function log(...parts) {
+  const line = parts.map(p => typeof p === 'string' ? p : p.map?.(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ')).join(' ');
+  logEl.textContent += '\n' + line;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function setStatus(text, cls='') { statusEl.textContent = text; statusEl.className = 'status ' + cls; }
+function setButtons(enabled) { document.querySelectorAll('#rates button').forEach(b => b.disabled = !enabled); }
+
+async function connect() {
+  if (!navigator.hid) { setStatus('此浏览器不支持 WebHID', 'err'); return; }
+  try {
+    const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
+    if (!devices.length) return;
+    device = devices[0];
+    await device.open();
+    device.addEventListener('inputreport', onInput);
+    const name = [device.productName || 'HPC02M Pro 2K', `VID=0x${device.vendorId.toString(16).toUpperCase()}`, `PID=0x${device.productId.toString(16).toUpperCase()}`].join('  ');
+    deviceEl.textContent = name;
+    setStatus('已连接', 'ok');
+    setButtons(true);
+    document.getElementById('disconnect').disabled = false;
+    log('CONNECT', name);
+  } catch (e) { setStatus('连接失败：' + e.message, 'err'); log('ERR', e.message); }
+}
+async function disconnect() {
+  if (!device) return;
+  try { device.removeEventListener('inputreport', onInput); await device.close(); } catch {}
+  device = null; setStatus('未连接'); setButtons(false); deviceEl.textContent = '等待选择 incott 2K receiver（3554:F53E）';
+  document.getElementById('disconnect').disabled = true; log('DISCONNECT');
+}
+function onInput(e) {
+  log(`INPUT id=${e.reportId} len=${e.data.byteLength}`, Array.from(new Uint8Array(e.data.buffer)));
+}
+async function setRate(hz) {
+  if (!device) { setStatus('先连接设备', 'err'); return; }
+  const code = RATE_CODE[hz];
+  if (code === undefined) return;
+  const payload = [0x07,0,0,0,0x02,code,(0x55-code)&0xff,0,0,0,0,0,0,0,0,0xEF];
+  try {
+    await device.sendReport(0x08, new Uint8Array(payload));
+    // 官方驱动在 SET 之后还会发 08 03 查询/提交；只发 08 07 时实测仍停在旧档位。
+    const commit = [0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x4A];
+    await new Promise(resolve => setTimeout(resolve, 60));
+    await device.sendReport(0x08, new Uint8Array(commit));
+    document.querySelectorAll('#rates button').forEach(b => b.classList.toggle('active', Number(b.dataset.hz) === hz));
+    setStatus(`${hz}Hz 已提交`, 'ok');
+    log(`SET ${hz}Hz`, 'output8', payload);
+    log('COMMIT', 'output8', commit);
+  } catch (e) { setStatus('写入失败：' + e.message, 'err'); log('ERR', e.message); }
+}
+
+async function setDpi(x, y) {
+  if (!device) { setStatus('先连接设备', 'err'); return; }
+  const xr = Math.round((x - 50) / 50), yr = Math.round((y - 50) / 50);
+  if (!Number.isFinite(xr) || !Number.isFinite(yr) || xr < 0 || xr > 255 || yr < 0 || yr > 255) {
+    setStatus('DPI 超出当前已验证范围 50–12800', 'err'); return;
+  }
+  const checksum = (0x55 - xr - yr) & 0xff;
+  const payload = [0x07,0,0,0x10,0x04,xr,yr,0,checksum,0,0,0,0,0,0,0xDD];
+  const commit = [0x03,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0x4A];
+  try {
+    await device.sendReport(0x08, new Uint8Array(payload));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    await device.sendReport(0x08, new Uint8Array(commit));
+    setStatus(`DPI X=${x} Y=${y} 已发送`, 'ok');
+    log(`DPI X=${x} Y=${y}`, 'output8', payload);
+    log('COMMIT', 'output8', commit);
+  } catch (e) { setStatus('DPI 写入失败：' + e.message, 'err'); log('ERR', e.message); }
+}
+
+async function setLongRange(on) {
+  if (!device) { setStatus('先连接设备', 'err'); document.getElementById('longRange').checked = false; return; }
+  const payload = [0x16,0,0,0,0x0a,on ? 0x01 : 0x00,0,0,0,0,0,0,0,0,0,on ? 0x2c : 0x2d];
+  try {
+    await device.sendReport(0x08, new Uint8Array(payload));
+    document.getElementById('longRangeState').textContent = on ? '已发送：开' : '已发送：关';
+    setStatus(on ? '远距离模式已发送' : '远距离模式已关闭', 'ok');
+    log('LONG_RANGE', on ? 'on' : 'off', 'output8', payload);
+  } catch (e) { setStatus('远距离写入失败：' + e.message, 'err'); log('ERR', e.message); }
+}
+
+document.getElementById('connect').onclick = connect;
+document.getElementById('longRange').onchange = e => setLongRange(e.target.checked);
+document.getElementById('applyDpi').onclick = () => setDpi(Number(document.getElementById('dpiX').value), Number(document.getElementById('dpiY').value));
+document.getElementById('disconnect').onclick = disconnect;
+document.getElementById('clear').onclick = () => { logEl.textContent = ''; };
+document.querySelectorAll('#rates button').forEach(b => b.onclick = () => setRate(Number(b.dataset.hz)));
+</script>
+</body>
+</html>
