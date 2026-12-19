@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 — 2026-12-20
+
+### Fixed
+
+- WebHID page now filters the receiver's configuration HID collection
+  (`usagePage 0xFF02`, `usage 0x02`, report ID 8) instead of accepting any
+  `3554:F53E` collection.
+- Page rejects a selected collection that has no output report ID 8.
+- Documented the receiver's multiple HID collections and the correct collection.
+
 ## 0.1.0 — 2026-12-20
 
 Initial public release.

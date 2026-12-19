@@ -11,6 +11,14 @@
 
 ## 通道
 
+- 2K 接收器有多个 HID 集合，都会显示为 `incott 2K receiver`（VID 3554 / PID F53E）。
+  WebHID 必须选 **`col05`**：
+  - `usagePage = 0xFF02`、`usage = 0x02`
+  - Input/Output Report ID `8`，各 17 字节（含 report ID）
+- 其他集合包括键盘、鼠标、consumer、vendor 等；选错集合时
+  `sendReport(8, ...)` 会失败或落到错误通道。
+- 页面 WebHID 过滤器已经限定到 `usagePage 0xFF02 / usage 2`，并校验
+  `collections` 中存在 output report ID 8。
 - Output Report 8：16 字节
 - 写入后通常要补 `08 03` 提交/查询包：
   `03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4A`（不含 report ID）

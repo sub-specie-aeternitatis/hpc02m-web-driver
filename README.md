@@ -51,6 +51,12 @@ Requirements:
 - `localhost` or HTTPS
 - Close the official incott driver before connecting
 
+If the picker shows multiple entries named `incott 2K receiver`: the 2K receiver
+exposes several HID collections. This page filters for the configuration
+collection **`usagePage 0xFF02`, `usage 0x02`** (report ID 8) and rejects a
+collection without output report 8. If you still see multiple entries, pick the
+one with usage page `0xFF02` / usage `2` and reload the page.
+
 This page can write:
 
 - Polling rate: 125 / 250 / 500 / 1000 / 2000 Hz (4000 Hz experimental)

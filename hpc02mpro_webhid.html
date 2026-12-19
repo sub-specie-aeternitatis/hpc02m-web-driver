@@ -100,9 +100,17 @@ function setButtons(enabled) { document.querySelectorAll('#rates button').forEac
 async function connect() {
   if (!navigator.hid) { setStatus('此浏览器不支持 WebHID', 'err'); return; }
   try {
-    const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
-    if (!devices.length) return;
+    const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID, usagePage: 0xFF02, usage: 0x02 }] });
+    if (!devices.length) { setStatus('未选择设备', 'warn'); log('NO_DEVICE'); return; }
     device = devices[0];
+    const hasOutput8 = device.collections?.some(c => (c.outputReports || []).some(r => r.reportId === 8));
+    if (!hasOutput8) {
+      setStatus('选到了错误的 HID 集合，需要 usagePage 0xFF02 / usage 2 / reportId 8', 'err');
+      log('WRONG_COLLECTION', device.productName || 'unknown');
+      try { await device.close(); } catch {}
+      device = null;
+      return;
+    }
     await device.open();
     device.addEventListener('inputreport', onInput);
     const name = [device.productName || 'HPC02M Pro 2K', `VID=0x${device.vendorId.toString(16).toUpperCase()}`, `PID=0x${device.productId.toString(16).toUpperCase()}`].join('  ');
