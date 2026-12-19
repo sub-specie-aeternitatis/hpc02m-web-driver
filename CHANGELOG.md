@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2 — 2026-12-20
+
+### Fixed / clarified
+
+- Documented that on the tested HPC02M 2K firmware, WebHID interrupt OUT
+  writes are acknowledged but not applied; use the full bridge for writes.
+- Standalone WebHID page now labels “sent” states as “verify whether applied”.
+- README/protocol no longer claim WebHID writes are effective on this device.
+
 ## 0.1.1 — 2026-12-20
 
 ### Fixed

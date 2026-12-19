@@ -18,7 +18,7 @@ Two browser interfaces are included:
 | [`hpc02mpro.html`](hpc02mpro.html) | Yes | Full FlashDataMap configuration UI: DPI, sensor, lighting, keys, macros, advanced settings |
 | [`hid_probe.html`](hid_probe.html) | No | Read-only HID enumeration / report-descriptor probe |
 
-The full driver needs a local Windows bridge because the device returns real read data (battery, flash, firmware/version data) only when read commands are sent with **control SET_REPORT** (`HidD_SetOutputReport`). Chromium WebHID only sends reports through **interrupt OUT** for this device.
+The full driver needs a local Windows bridge because the device applies **both writes and real reads** only when reports are sent with **control SET_REPORT** (`HidD_SetOutputReport`). Chromium WebHID sends reports through **interrupt OUT** for this device; on the tested firmware the device acknowledges but does not apply those writes.
 
 ## Supported hardware
 
@@ -57,11 +57,16 @@ collection **`usagePage 0xFF02`, `usage 0x02`** (report ID 8) and rejects a
 collection without output report 8. If you still see multiple entries, pick the
 one with usage page `0xFF02` / usage `2` and reload the page.
 
-This page can write:
+This page can build/send the polling-rate, X/Y DPI and long-range packets:
 
 - Polling rate: 125 / 250 / 500 / 1000 / 2000 Hz (4000 Hz experimental)
 - X/Y DPI independently, current safe range 50–12800
 - Long-range / anti-interference mode
+
+**Important:** on the tested HPC02M 2K firmware, WebHID interrupt OUT is
+acknowledged but the setting is not applied. Use the full driver with the local
+bridge for writes that must take effect. The page now labels those buttons as
+“sent, verify on device” rather than claiming success.
 
 It **cannot** read battery, flash, current DPI, or device status. Those reads need the local bridge.
 

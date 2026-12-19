@@ -31,6 +31,10 @@ pre{background:#0c0c0d;border:1px solid #2a2a2c;border-radius:8px;padding:12px;m
   <p class="sub">独立设备页 · 回报率 / X/Y DPI / 远距离；不碰按键 / 固件。电量/状态回读需本机 helper。</p>
 
   <section class="card">
+    <p class="note"><strong>实测注意：</strong>本页通过 WebHID interrupt OUT 发送。当前 HPC02M 2K 固件只在 control SET_REPORT（本地 bridge）时应用写入；页面显示“已发送”只表示浏览器发送成功，不代表设备已经生效。完整写入请使用本地 bridge 的 <a href="hpc02mpro.html">完整驱动页</a>。</p>
+  </section>
+
+  <section class="card">
     <div class="row">
       <button id="connect">连接 HPC02M Pro 2K</button>
       <button id="disconnect" disabled>断开</button>
@@ -57,7 +61,7 @@ pre{background:#0c0c0d;border:1px solid #2a2a2c;border-radius:8px;padding:12px;m
       <label>Y DPI <input id="dpiY" type="number" min="50" max="12800" step="50" value="800" style="width:100px;margin-left:6px"></label>
       <button id="applyDpi">应用 X/Y DPI</button>
     </div>
-    <p class="note">DPI 实验通道：Output 8 命令 0x07，X/Y 各一个字节；X/Y 独立已在 HPC02M Pro 2K 上真机测试通过。当前覆盖 50–12800（原始值 DPI/50-1）；32000 的高位编码尚未确认，暂不填。写入后同样补发 08 03 提交包；不读取设备当前 DPI。</p>
+    <p class="note">DPI 实验通道：Output 8 命令 0x07，X/Y 各一个字节；当前覆盖 50–12800（原始值 DPI/50-1）；32000 的高位编码尚未确认，暂不填。写入后同样补发 08 03 提交包；WebHID interrupt OUT 写入是否被设备应用，需用本地 bridge/官方驱动确认。</p>
   </section>
 
   <section class="card">
@@ -142,7 +146,7 @@ async function setRate(hz) {
     await new Promise(resolve => setTimeout(resolve, 60));
     await device.sendReport(0x08, new Uint8Array(commit));
     document.querySelectorAll('#rates button').forEach(b => b.classList.toggle('active', Number(b.dataset.hz) === hz));
-    setStatus(`${hz}Hz 已提交`, 'ok');
+    setStatus(`${hz}Hz 已发送（需确认是否应用）`, 'warn');
     log(`SET ${hz}Hz`, 'output8', payload);
     log('COMMIT', 'output8', commit);
   } catch (e) { setStatus('写入失败：' + e.message, 'err'); log('ERR', e.message); }
@@ -161,7 +165,7 @@ async function setDpi(x, y) {
     await device.sendReport(0x08, new Uint8Array(payload));
     await new Promise(resolve => setTimeout(resolve, 60));
     await device.sendReport(0x08, new Uint8Array(commit));
-    setStatus(`DPI X=${x} Y=${y} 已发送`, 'ok');
+    setStatus(`DPI X=${x} Y=${y} 已发送（需确认是否应用）`, 'warn');
     log(`DPI X=${x} Y=${y}`, 'output8', payload);
     log('COMMIT', 'output8', commit);
   } catch (e) { setStatus('DPI 写入失败：' + e.message, 'err'); log('ERR', e.message); }
@@ -173,7 +177,7 @@ async function setLongRange(on) {
   try {
     await device.sendReport(0x08, new Uint8Array(payload));
     document.getElementById('longRangeState').textContent = on ? '已发送：开' : '已发送：关';
-    setStatus(on ? '远距离模式已发送' : '远距离模式已关闭', 'ok');
+    setStatus(on ? '远距离模式已发送（需确认是否应用）' : '远距离关闭已发送（需确认是否应用）', 'warn');
     log('LONG_RANGE', on ? 'on' : 'off', 'output8', payload);
   } catch (e) { setStatus('远距离写入失败：' + e.message, 'err'); log('ERR', e.message); }
 }

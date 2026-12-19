@@ -28,7 +28,7 @@
     <h2>使用前</h2>
     <ul>
       <li>使用 Chrome 或 Edge，并关闭官方 incott 驱动。</li>
-      <li>WebHID 页面可写回报率、X/Y DPI、远距离模式，但不能读取电量/Flash。</li>
+      <li>WebHID 页面可发送回报率/DPI/远距离命令；当前 HPC02M 固件下 interrupt OUT 写入不会应用，需用本地 bridge。</li>
       <li>完整驱动需要本地 Python bridge 和你自己安装的官方 <code>HIDUsb.dll</code>。</li>
       <li>4000Hz 是实验档；32000 DPI 高位编码尚未确认。</li>
     </ul>

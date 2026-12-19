@@ -114,11 +114,11 @@ HidD_SetOutputReport(handle, report, 17)  // control SET_REPORT, wValue=0x0208
 
 而 Chromium WebHID 的 `sendReport` 在 Windows 上用 `WriteFile` 走 interrupt OUT：
 
-- 写回报率 / X/Y DPI 等命令有效（设备执行并 ACK）
+- 在本机 HPC02M 2K 实测中，WebHID interrupt OUT 发送回报率 / DPI 命令只得到 ACK，设备没有应用设置
 - 查询类命令只回 `08 00 01` ACK，不回真实数据
 - WebHID 没有暴露 control SET_REPORT 的接口；`sendFeatureReport` 走 SET_FEATURE，设备没有 Feature 8，返回失败
 
-所以本网页无法读取电量、Flash、当前配置；这不是协议没解，而是 WebHID 传输通道限制。官方驱动或本机 `HidD_SetOutputReport` helper 可以读：
+所以本网页无法可靠读取或写入电量、Flash、当前配置；这不是协议没解，而是 WebHID 传输通道限制。完整读写需要官方驱动或本机 `HidD_SetOutputReport` helper：
 
 ```text
 HidD_SetOutputReport 08 04 ... 49
@@ -166,7 +166,7 @@ HidD_SetOutputReport 08 04 ... 49
 ## 页面
 
 - `hpc02mpro.html`：独立 HPC02M Pro 页面
-- 旧 WebHID 简版保留在 `web_driver/hpc02mpro_webhid.html`
+- WebHID 简版：`hpc02mpro_webhid.html`（只保留实验入口；当前固件下 interrupt OUT 写入不会应用）
 - 已支持（经 `tools/hpc_bridge.py` 完整读写）：
   - 回报率、DPI 8 档、X/Y 独立、DPIex/32000 编码、DPI 指示灯、DPI 颜色
   - 传感器：LOD、LP/HP/Corded、Peak Performance、Motion Sync、Angle Snap、Ripple、去抖
@@ -175,7 +175,7 @@ HidD_SetOutputReport 08 04 ... 49
   - 电量、版本、CID/MID、远距离模式、长距离开关
   - FlashDataMap 导入/导出、原始 map 查看
 - 未做（网页不伪造）：固件升级、配对、Dongle LED（4K）、鼠标垫表面校准、Windows 鼠标属性、开机启动、驱动语言
-- 关键限制：完整读写必须走本地 bridge；纯 WebHID 不能读 flash/电量，因为读命令需要 control SET_REPORT
+- 关键限制：完整读写必须走本地 bridge；在当前测试的 HPC02M 2K 固件上，纯 WebHID 的 interrupt OUT 写入只会得到 ACK、不会应用，读取 flash/电量也需要 control SET_REPORT
 
 ## 全量驱动的实现方式
 
