@@ -392,7 +392,7 @@ async function writeLongRange(){ if(!bridgeOk)return toast('bridge 未连接',tr
 function exportCfg(){ if(!map)return; const blob=new Blob([JSON.stringify({format:'hpc02mpro-flashmap-v1',map:u8ToB64(map)},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='HPC02M_Pro_2K_map.json'; a.click(); URL.revokeObjectURL(a.href); }
 function handleImport(file){ if(!file)return; const fr=new FileReader(); fr.onload=()=>{try{const j=JSON.parse(fr.result); if(!j.map)throw new Error('缺 map'); const m=b64ToU8(j.map); if(m.length!==MAP_SIZE)throw new Error('map 长度不是 0x28BC'); map=m; dirtyMark(); renderAll(); toast('已导入 map，点保存生效');}catch(e){toast('导入失败：'+e.message,true);} }; fr.readAsText(file); }
 document.getElementById('refreshBtn').onclick=()=>loadConfig(false);
-document.getElementById('downloadBridge').onclick=()=>{ window.location.href='https://github.com/i11usoryCat/hpc02m-web-driver/releases/latest/download/HPC02M-Bridge.zip'; };
+document.getElementById('downloadBridge').onclick=()=>{ window.location.href='https://github.com/sub-specie-aeternitatis/hpc02m-web-driver/releases/latest/download/HPC02M-Bridge.zip'; };
 document.getElementById('retryBridge').onclick=()=>loadConfig(true);
 document.getElementById('saveBtn').onclick=saveConfig;
 document.getElementById('macroAdd').onclick=addMacroContext;

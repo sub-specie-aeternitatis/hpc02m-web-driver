@@ -2,7 +2,7 @@
 
 Unofficial, community-developed WebHID configuration driver for the **HPC02M Pro 2K** wireless mouse / 2K receiver.
 
-**Live demo:** <https://i11usorycat.github.io/hpc02m-web-driver/>
+**Live demo:** <https://sub-specie-aeternitatis.github.io/hpc02m-web-driver/>
 
 > **Disclaimer:** This is an independent, reverse-engineered project. It is not affiliated with, endorsed by, or supported by Incott or any other trademark owner. HPC02M, Incott, and other names are trademarks of their respective owners. Use at your own risk.
 
@@ -72,7 +72,7 @@ It **cannot** read battery, flash, current DPI, or device status. Those reads ne
 
 ### 2. Full driver (local bridge)
 
-**Download:** [HPC02M-Bridge.zip](https://github.com/i11usoryCat/hpc02m-web-driver/releases/latest/download/HPC02M-Bridge.zip)
+**Download:** [HPC02M-Bridge.zip](https://github.com/sub-specie-aeternitatis/hpc02m-web-driver/releases/latest/download/HPC02M-Bridge.zip)
 
 Unzip, put your own `HIDUsb.dll` in `tools\`, close the official driver, and double-click `Start-HPC02M.bat`. It starts the bridge + local web server and opens the full page at `http://127.0.0.1:8811/hpc02mpro.html`.
 
